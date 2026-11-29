@@ -150,6 +150,17 @@ final class Prefs {
         sp.edit().putString(KEY_MISSING, names).apply();
     }
 
+    /** Remembers which apps were added to My apps automatically (see MainActivity.LATER_ADDITIONS). */
+    boolean wasAutoAdded(String pkg) {
+        return split(sp.getString("auto_added", "")).contains(pkg);
+    }
+
+    void markAutoAdded(String pkg) {
+        List<String> done = split(sp.getString("auto_added", ""));
+        if (!done.contains(pkg)) done.add(pkg);
+        sp.edit().putString("auto_added", TextUtils.join(",", done)).apply();
+    }
+
     // ---- Home Assistant (address + long-lived access token)
 
     String haUrl() { return sp.getString(KEY_HA_URL, null); }

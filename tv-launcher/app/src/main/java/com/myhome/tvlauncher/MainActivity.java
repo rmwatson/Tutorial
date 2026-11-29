@@ -76,6 +76,12 @@ public class MainActivity extends Activity {
             {"ThreeNow", ""},
             {"TVNZ+", ""},
             {"YouTube", "com.google.android.youtube.tv"},
+            {"Apple TV", "com.apple.atve.sony.appletv"},
+    };
+
+    /** Apps added to an existing My apps list once, when first found installed. */
+    private static final String[][] LATER_ADDITIONS = {
+            {"Apple TV", "com.apple.atve.sony.appletv"},
     };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -238,6 +244,7 @@ public class MainActivity extends Activity {
         }
 
         if (prefs.myApps() == null) setUpMyApps(apps);
+        addLaterApps(apps);
         if (homeAssistant.isConfigured() && !prefs.haCardAdded()) {
             List<String> mine = prefs.myApps();
             if (!mine.contains(HA_TILE)) mine.add(0, HA_TILE);
@@ -437,6 +444,22 @@ public class MainActivity extends Activity {
             page.addView(hint("Not installed on this TV: " + missing
                     + ". Install from the Play Store, then add via Options → Choose My apps."));
         }
+    }
+
+    /** Adds newly requested apps to My apps once each, so removing one later sticks. */
+    private void addLaterApps(List<AppEntry> apps) {
+        List<String> mine = prefs.myApps();
+        if (mine == null) return;
+        boolean changed = false;
+        for (String[] extra : LATER_ADDITIONS) {
+            if (prefs.wasAutoAdded(extra[1])) continue;
+            AppEntry match = findApp(apps, extra[0], extra[1]);
+            if (match == null) continue; // not installed yet; try again next time
+            if (!mine.contains(match.packageName)) mine.add(match.packageName);
+            prefs.markAutoAdded(extra[1]);
+            changed = true;
+        }
+        if (changed) prefs.setMyApps(mine);
     }
 
     /** First-time setup: find the starter apps by package or by their name on the TV. */

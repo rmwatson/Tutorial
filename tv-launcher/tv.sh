@@ -8,8 +8,8 @@
 #   ./tv.sh audit      List every app installed and running on the TV (changes nothing)
 #   ./tv.sh remove <app> [app…]
 #                      Back up, then switch off apps for your profile (restorable)
-#   ./tv.sh restore-apps
-#                      Bring back every app removed with 'remove'
+#   ./tv.sh restore-apps [app…]
+#                      Bring back apps removed with 'remove' (all of them, or just those named)
 #   ./tv.sh restore-home
 #                      Make sure Google's home screen is switched on and the default
 #   ./tv.sh ha-setup <address> <token>
@@ -214,9 +214,15 @@ remove_apps() {
 }
 
 restore_apps() {
-  if [ ! -s "$BACKUP/removed-apps.txt" ]; then echo "No removed apps to restore."; return; fi
-  say "Bringing back removed apps…"
-  local pkg left=""
+  local pkg left="" wanted
+  if [ $# -gt 0 ]; then
+    # Just the named apps; keep the rest on the removed list.
+    wanted="$(printf '%s\n' "$@")"
+  else
+    if [ ! -s "$BACKUP/removed-apps.txt" ]; then echo "No removed apps to restore."; return; fi
+    wanted="$(sort -u "$BACKUP/removed-apps.txt")"
+  fi
+  say "Bringing back apps…"
   while read -r pkg; do
     [ -z "$pkg" ] && continue
     if tvsh cmd package install-existing "$pkg" | grep -q -i "installed\|success"; then
@@ -224,8 +230,13 @@ restore_apps() {
     else
       echo "  couldn't restore $pkg"; left="$left$pkg"$'\n'
     fi
-  done < <(sort -u "$BACKUP/removed-apps.txt")
-  printf '%s' "$left" > "$BACKUP/removed-apps.txt"
+  done <<< "$wanted"
+  if [ -f "$BACKUP/removed-apps.txt" ]; then
+    # Anything restored comes off the removed list; failures stay on it.
+    { grep -v -x -F -f <(printf '%s\n' "$wanted") "$BACKUP/removed-apps.txt" || true; printf '%s' "$left"; } \
+      | sort -u | sed '/^$/d' > "$BACKUP/removed-apps.tmp"
+    mv "$BACKUP/removed-apps.tmp" "$BACKUP/removed-apps.txt"
+  fi
 }
 
 GOOGLE_HOME="com.google.android.apps.tv.launcherx"
@@ -279,6 +290,6 @@ case "$cmd" in
   audit) connect "$cmd"; audit ;;
   restore-home) connect "$cmd"; restore_home ;;
   remove) connect "$cmd"; shift; remove_apps "$@" ;;
-  restore-apps) connect "$cmd"; restore_apps ;;
+  restore-apps) connect "$cmd"; shift; restore_apps "$@" ;;
   *) sed -n '2,19p' "$0"; exit 1 ;;
 esac
