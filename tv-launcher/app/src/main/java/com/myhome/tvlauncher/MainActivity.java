@@ -562,8 +562,13 @@ public class MainActivity extends Activity {
         greeting.setTextColor(Color.WHITE);
         greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         greeting.setTypeface(Typeface.DEFAULT_BOLD);
+        // Scrolls sideways (marquee) when the greeting is too long to fit, e.g. with names.
         greeting.setSingleLine(true);
-        greeting.setEllipsize(TextUtils.TruncateAt.END);
+        greeting.setHorizontallyScrolling(true);
+        greeting.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        greeting.setMarqueeRepeatLimit(-1);
+        greeting.setHorizontalFadingEdgeEnabled(true);
+        greeting.setSelected(true); // marquee runs without needing remote focus
         date = new TextView(this);
         date.setTextColor(0xCCFFFFFF);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -742,7 +747,11 @@ public class MainActivity extends Activity {
         if (hour < 12) hello = names.isEmpty() ? "Good morning" : "Good morning " + names;
         else if (hour < 18) hello = "Good afternoon";
         else hello = "Good evening";
-        greeting.setText(hello);
+        // Only update when it changes: setting the same text restarts the scroll every 10 s.
+        if (!hello.contentEquals(greeting.getText())) {
+            greeting.setText(hello);
+            greeting.setSelected(true);
+        }
         date.setText(new SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now));
     }
 
