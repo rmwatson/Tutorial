@@ -50,16 +50,33 @@ connect() {
   find_adb
   say "Connecting to the TV at $SERIAL…"
   "$ADB" connect "$SERIAL" >/dev/null || true
+  local waits=0 told=""
   for _ in $(seq 1 60); do
     state="$("$ADB" -s "$SERIAL" get-state 2>&1 || true)"
     case "$state" in
-      *unauthorized*) echo "Look at the TV: choose 'Always allow from this computer' and press OK. Waiting…" ;;
+      *unauthorized*)
+        [ -z "$told" ] && echo "Look at the TV: choose 'Always allow from this computer' and press OK. Waiting…"
+        told=1
+        waits=$((waits + 1))
+        if [ $((waits % 10)) -eq 0 ]; then
+          # No answer after ~20 s: the prompt was probably missed, so make the TV ask again.
+          echo "No answer yet – asking the TV again…"
+          "$ADB" disconnect "$SERIAL" >/dev/null 2>&1 || true
+          "$ADB" kill-server >/dev/null 2>&1 || true
+          "$ADB" connect "$SERIAL" >/dev/null 2>&1 || true
+        fi
+        ;;
       device) echo "Connected."; return ;;
       *) "$ADB" connect "$SERIAL" >/dev/null 2>&1 || true ;;
     esac
     sleep 2
   done
   echo "Couldn't connect to $SERIAL."
+  if [ -n "$told" ]; then
+    echo "The TV never approved this computer. On the TV: Settings > System > Developer options >"
+    echo "'Revoke USB debugging authorisations', switch USB debugging off and on, then run this again."
+    echo "Tip: turn on 'Disable adb authorization timeout' there so the TV doesn't forget this computer."
+  fi
   echo "Check: same Wi-Fi, TV switched on, Settings > System > Developer options > USB debugging is ON."
   echo "If the TV shows 'Wireless debugging' with its own port, run e.g.:  PORT=37123 ./tv.sh $1"
   exit 1
