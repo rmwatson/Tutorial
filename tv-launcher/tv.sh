@@ -104,8 +104,15 @@ backup() {
   take_snapshot "$BACKUP/$stamp"
   # The very first snapshot is kept forever as "original": revert always goes back to it.
   if [ ! -d "$BACKUP/original" ]; then
-    cp -R "$BACKUP/$stamp" "$BACKUP/original"
-    echo "Saved as the original state too (tv-backup/original)."
+    if grep -q "[:=]$PKG\$" "$BACKUP/$stamp/packages.txt"; then
+      # Running from a second computer: the TV has already been changed, so this isn't its original state.
+      echo "Note: My Home is already on the TV, so this isn't the TV's original state."
+      echo "      The real original backup is in tv-backup/original on the computer you first set this up"
+      echo "      from. Copy that tv-backup folder into this folder to use 'revert' from here."
+    else
+      cp -R "$BACKUP/$stamp" "$BACKUP/original"
+      echo "Saved as the original state too (tv-backup/original)."
+    fi
   fi
   echo "Model: $(head -1 "$BACKUP/$stamp/model.txt")"
   echo "Apps installed: $(wc -l < "$BACKUP/$stamp/packages.txt" | tr -d ' ')"
